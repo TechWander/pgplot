@@ -122,8 +122,10 @@ pub fn open_driver(spec: &str) -> Result<Box<dyn Driver + Send>, pgpl_kern::driv
     match s.typ.as_str() {
         "PNG" => Ok(Box::new(PngDriver::new(file))),
         "PPM" => Ok(Box::new(PpmDriver::new(file))),
-        "PS" | "CPS" => Ok(Box::new(PsDriver::new(file, Orient::Portrait))),
-        "PSP" | "CPSP" => Ok(Box::new(PsDriver::new(file, Orient::Landscape))),
+        "PS" => Ok(Box::new(PsDriver::new(file, Orient::Portrait, false))),
+        "CPS" => Ok(Box::new(PsDriver::new(file, Orient::Portrait, true))),
+        "PSP" => Ok(Box::new(PsDriver::new(file, Orient::Landscape, false))),
+        "CPSP" => Ok(Box::new(PsDriver::new(file, Orient::Landscape, true))),
         "SVG" => Ok(Box::new(SvgDriver::new(file))),
         other => Err(DevError::Open(format!("unknown device type: {other}"))),
     }

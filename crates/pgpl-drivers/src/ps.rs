@@ -36,6 +36,8 @@ pub struct PsDriver {
     page_no: u32,
     /// 已开启的 gsave（裁剪）层数
     clip_open: usize,
+    /// 彩色模式（`/CPS` `/CPSP`）；`/PS` `/PSP` 为单色打印模式。
+    color: bool,
 }
 
 /// 1 像素对应的 PostScript 点数（72 pt / 100 dpi）。
@@ -43,7 +45,8 @@ const PT_PER_PX: f32 = 0.72;
 
 impl PsDriver {
     /// 构造驱动；`file` 为输出文件（缺省 `pgplot.ps`）。
-    pub fn new(file: impl Into<PathBuf>, orient: Orient) -> PsDriver {
+    /// `color=false` 为单色打印模式（`/PS` `/PSP`），`true` 为彩色（`/CPS` `/CPSP`）。
+    pub fn new(file: impl Into<PathBuf>, orient: Orient, color: bool) -> PsDriver {
         let (w, h) = match orient {
             Orient::Portrait => (850u32, 1100u32),
             Orient::Landscape => (1100u32, 850u32),
@@ -56,6 +59,7 @@ impl PsDriver {
             page_started: false,
             page_no: 0,
             clip_open: 0,
+            color,
         }
     }
 
@@ -104,8 +108,8 @@ impl Driver for PsDriver {
     fn caps(&self) -> Caps {
         Caps {
             can_hardcopy: true,
-            color: true,
-            max_ci: 255,
+            color: self.color,
+            max_ci: if self.color { 255 } else { 1 },
             ..Caps::default()
         }
     }
@@ -202,6 +206,20 @@ impl Driver for PsDriver {
 }
 
 impl PsDriver {
+    /// 单色模式下强制黑色前景（白底打印），彩色模式下使用调色板实际颜色。
+    #[inline]
+    fn ps_rgb(&self, rgb: pgpl_core::color::Rgb) -> (f32, f32, f32) {
+        if self.color {
+            (
+                rgb.r as f32 / 255.0,
+                rgb.g as f32 / 255.0,
+                rgb.b as f32 / 255.0,
+            )
+        } else {
+            (0.0, 0.0, 0.0)
+        }
+    }
+
     fn emit_prim(&mut self, p: &Prim, ctx: &RenderCtx<'_>) {
         match p {
             Prim::Stroke {
@@ -214,6 +232,7 @@ impl PsDriver {
                     return;
                 }
                 let rgb = ctx.colors.get(*color as i32);
+                let (r, g, b) = self.ps_rgb(rgb);
                 self.emit("np ");
                 for (i, pt) in pts.iter().enumerate() {
                     let (x, y) = self.pt(pt.x, pt.y);
@@ -226,9 +245,9 @@ impl PsDriver {
                 }
                 self.emit(&format!(
                     "{:.3} {:.3} {:.3} C {} W ",
-                    rgb.r as f32 / 255.0,
-                    rgb.g as f32 / 255.0,
-                    rgb.b as f32 / 255.0,
+                    r,
+                    g,
+                    b,
                     fmt_width(*width)
                 ));
                 match style {
@@ -254,6 +273,7 @@ impl PsDriver {
                     return;
                 }
                 let rgb = ctx.colors.get(*color as i32);
+                let (r, g, b) = self.ps_rgb(rgb);
                 self.emit("np ");
                 for ring in rings {
                     if ring.len() < 3 {
@@ -270,12 +290,7 @@ impl PsDriver {
                     }
                     self.emit("cp ");
                 }
-                self.emit(&format!(
-                    "{:.3} {:.3} {:.3} C F\n",
-                    rgb.r as f32 / 255.0,
-                    rgb.g as f32 / 255.0,
-                    rgb.b as f32 / 255.0
-                ));
+                self.emit(&format!("{:.3} {:.3} {:.3} C F\n", r, g, b));
             }
             Prim::Image { dst, img, cmap, .. } => {
                 self.emit_image(dst, img, cmap);
@@ -381,7 +396,7 @@ mod tests {
         let dir = std::env::temp_dir().join("pgpl-drivers-test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("t1.ps");
-        let mut d = PsDriver::new(&path, Orient::Portrait);
+        let mut d = PsDriver::new(&path, Orient::Portrait, false);
         d.open().unwrap();
         d.begin_page().unwrap();
         d.submit(
@@ -440,7 +455,7 @@ mod tests {
         let dir = std::env::temp_dir().join("pgpl-drivers-test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("t2.ps");
-        let mut d = PsDriver::new(&path, Orient::Landscape);
+        let mut d = PsDriver::new(&path, Orient::Landscape, true);
         d.open().unwrap();
         d.begin_page().unwrap();
         let img = Image::from_data(2, 2, vec![1, 2, 3, 4]).unwrap();

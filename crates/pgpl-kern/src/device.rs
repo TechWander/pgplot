@@ -32,6 +32,8 @@ pub struct PlotDevice<D: Driver> {
     cur: Vec<Pt>,
     /// 显示列表是否已包含未提交的图元
     pub(crate) dirty: bool,
+    /// 当前页是否已有实际绘图内容（排除纯 Clip），用于 `advance()` 避免空页翻页
+    pub(crate) content_emitted: bool,
     /// `PGBBUF`/`PGEBUF` 缓冲层数
     buf_level: i32,
     /// 是否已 `PGOPEN`
@@ -81,6 +83,7 @@ impl<D: Driver> PlotDevice<D> {
             list: Vec::new(),
             cur: Vec::new(),
             dirty: false,
+            content_emitted: false,
             buf_level: 0,
             open: false,
             advanced: false,
@@ -135,6 +138,7 @@ impl<D: Driver> PlotDevice<D> {
         self.drv.begin_page()?;
         self.open = true;
         self.emit_clip();
+        self.content_emitted = false;
         Ok(())
     }
 
@@ -158,15 +162,20 @@ impl<D: Driver> PlotDevice<D> {
     }
 
     /// 换页（对应 `PGPAGE`）：提交当前页并请求新页。
+    /// 若当前页无实际内容（仅初始 Clip），跳过驱动层翻页以避免产生空白页。
     pub fn page(&mut self) -> Result<(), DevError> {
         if !self.open {
             return Ok(());
         }
         self.flush_line();
         self.submit();
-        self.drv.present()?;
-        self.drv.end_page()?;
-        self.drv.begin_page()?;
+        if self.content_emitted || self.advanced {
+            // 有实际内容或曾经翻过页，正常驱动翻页
+            self.drv.present()?;
+            self.drv.end_page()?;
+            self.drv.begin_page()?;
+            self.content_emitted = false;
+        }
         self.last_clip = None;
         self.emit_clip();
         self.advanced = true;
@@ -237,6 +246,9 @@ impl<D: Driver> PlotDevice<D> {
             bg: self.bg_rgb(),
             page_h: self.st.geom.page_h,
         };
+        if self.list.iter().any(|p| !matches!(p, Prim::Clip { .. })) {
+            self.content_emitted = true;
+        }
         self.drv.submit(&self.list, &ctx);
         self.list.clear();
         self.dirty = false;

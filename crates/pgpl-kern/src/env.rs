@@ -718,7 +718,8 @@ mod tests {
         let mut d = dev();
         let before = d.drv.pages.get();
         d.env(0.0, 10.0, 0.0, 100.0, 0, 0);
-        assert_eq!(d.drv.pages.get(), before + 1);
+        // 首次 env 不应产生空白页翻页，内容落在 open() 的第 1 页
+        assert_eq!(d.drv.pages.get(), before);
         assert_eq!(d.qwin(), (0.0, 10.0, 0.0, 100.0));
         // 视口为标准视口
         let r = 4.0 * d.st.ysp();
@@ -793,6 +794,9 @@ mod tests {
         let mut d = dev();
         d.subp(1, 1);
         d.pani(1, 1);
+        // 先画内容，使 content_emitted=true，这样 wrap 时才会触发驱动翻页
+        d.line(&[0.0, 1.0], &[0.0, 1.0], false);
+        d.update().unwrap();
         let p = d.drv.pages.get();
         d.advance();
         assert_eq!(d.drv.pages.get(), p + 1);
