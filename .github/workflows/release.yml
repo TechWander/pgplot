@@ -18,32 +18,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: x86_64-unknown-linux-gnu
-            linker: cc
-          - target: x86_64-unknown-linux-musl
-            linker: musl-gcc
-            apt: musl-tools
-          - target: aarch64-unknown-linux-gnu
-            linker: aarch64-linux-gnu-gcc
-            apt: gcc-aarch64-linux-gnu
-          - target: aarch64-unknown-linux-musl
-            linker: aarch64-linux-musl-gcc
-            musl_cross: true
+        target:
+          - x86_64-unknown-linux-gnu
+          - x86_64-unknown-linux-musl
+          - aarch64-unknown-linux-gnu
+          - aarch64-unknown-linux-musl
 
     steps:
       - uses: actions/checkout@v4
 
       - name: Install system dependencies
         run: |
-          if [ -n "${{ matrix.apt }}" ]; then
-            sudo apt-get update && sudo apt-get install -y ${{ matrix.apt }}
-          fi
-          if [ "${{ matrix.musl_cross }}" = "true" ]; then
-            wget -q https://musl.cc/aarch64-linux-musl-cross.tgz
-            sudo tar xf aarch64-linux-musl-cross.tgz -C /opt
-            echo "/opt/aarch64-linux-musl-cross/bin" >> "$GITHUB_PATH"
-          fi
+          case "${{ matrix.target }}" in
+            x86_64-unknown-linux-musl)
+              sudo apt-get update && sudo apt-get install -y musl-tools
+              ;;
+            aarch64-unknown-linux-gnu)
+              sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
+              ;;
+            aarch64-unknown-linux-musl)
+              sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
+              # Install musl static libc for aarch64 from bootlin
+              curl -sL https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64-musl/tarballs/aarch64-musl--gcc-13.3.0--glibc--bleeding-edge-2024.05-1.tar.bz2 \
+                | sudo tar xj -C /opt --strip-components=1
+              echo "/opt/bin" >> "$GITHUB_PATH"
+              ;;
+          esac
 
       - name: Install Rust target
         run: rustup target add ${{ matrix.target }}
@@ -51,28 +51,50 @@ jobs:
       - name: Configure linker
         run: |
           mkdir -p .cargo
-          printf '[target.%s]\nlinker = "%s"\n' \
-            "${{ matrix.target }}" "${{ matrix.linker }}" >> .cargo/config.toml
+          case "${{ matrix.target }}" in
+            x86_64-unknown-linux-gnu)
+              LINKER=cc
+              ;;
+            x86_64-unknown-linux-musl)
+              LINKER=musl-gcc
+              ;;
+            aarch64-unknown-linux-gnu)
+              LINKER=aarch64-linux-gnu-gcc
+              ;;
+            aarch64-unknown-linux-musl)
+              LINKER=aarch64-linux-musl-gcc
+              ;;
+          esac
+          printf '[target.%s]\nlinker = "%s"\n' "${{ matrix.target }}" "$LINKER" >> .cargo/config.toml
 
       - name: Build release
         run: |
           cargo build --release --target ${{ matrix.target }} -p pgpl-ffi
           cargo build --release --target ${{ matrix.target }} -p pgpl-fortran
+          # Debug: list produced artifacts
+          echo "=== Build artifacts ==="
+          ls -la target/${{ matrix.target }}/release/*.so target/${{ matrix.target }}/release/*.a 2>/dev/null || true
 
       - name: Package
         run: |
-          ARCH=$(echo "${{ matrix.target }}" | cut -d- -f1)
-          LIBC=$(echo "${{ matrix.target }}" | grep -oP 'musl|gnu')
+          TARGET="${{ matrix.target }}"
+          ARCH="${TARGET%%-*}"
+          if echo "$TARGET" | grep -q musl; then LIBC="musl"; else LIBC="gnu"; fi
           PKG="pgplot-rs-${GITHUB_REF_NAME}-linux-${ARCH}-${LIBC}"
+          DEST="target/${TARGET}/release"
           mkdir -p "${PKG}/lib" "${PKG}/include"
 
-          cp "target/${{ matrix.target }}/release/libpgpl_ffi.so" "${PKG}/lib/"
-          cp "target/${{ matrix.target }}/release/libpgpl_fortran.so" "${PKG}/lib/"
-          cp "target/${{ matrix.target }}/release/libpgpl_ffi.a" "${PKG}/lib/" 2>/dev/null || true
-          cp "target/${{ matrix.target }}/release/libpgpl_fortran.a" "${PKG}/lib/" 2>/dev/null || true
+          for f in libpgpl_ffi.so libpgpl_fortran.so libpgpl_ffi.a libpgpl_fortran.a; do
+            if [ -f "${DEST}/${f}" ]; then
+              cp "${DEST}/${f}" "${PKG}/lib/"
+            else
+              echo "WARNING: ${DEST}/${f} not found"
+            fi
+          done
           cp crates/pgpl-ffi/include/cpgplot.h "${PKG}/include/"
 
           tar czf "${PKG}.tar.gz" "${PKG}"
+          ls -lh "${PKG}.tar.gz"
           echo "ARTIFACT=${PKG}.tar.gz" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
@@ -90,14 +112,17 @@ jobs:
           pattern: "pgplot-rs-*"
           merge-multiple: true
 
+      - name: List artifacts
+        run: ls -lh pgplot-rs-*.tar.gz || echo "No artifacts found"
+
       - name: Generate release body
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           cat > release_body.md <<BODY
           ## pgplot-rs v${TAG}
 
-          Pure-Rust reimplementation of the classic PGPLOT 5.2 graphics library.
-          Zero external C/Fortran dependencies — only libc at runtime.
+          Pure-Rust reimplementation of the classic PGPLOT 5.2 scientific graphics library.
+          Zero external C/Fortran dependencies -- only libc at runtime.
 
           ### Downloads
 
@@ -110,20 +135,22 @@ jobs:
 
           Each archive contains:
 
-            lib/libpgpl_ffi.so      - C ABI shared library (drop-in for libcpgplot)
-            lib/libpgpl_ffi.a       - C ABI static library
-            lib/libpgpl_fortran.so  - Fortran binding shared library
-            lib/libpgpl_fortran.a   - Fortran binding static library
-            include/cpgplot.h       - C header (API-compatible with original)
+          ```
+          lib/libpgpl_ffi.so      - C ABI shared library (drop-in for libcpgplot)
+          lib/libpgpl_ffi.a       - C ABI static library
+          lib/libpgpl_fortran.so  - Fortran binding shared library
+          lib/libpgpl_fortran.a   - Fortran binding static library
+          include/cpgplot.h       - C header (API-compatible with original PGPLOT)
+          ```
 
-          ### Quick start (C)
+          ### Quick start (C linking)
 
-          \`\`\`bash
+          ```bash
           tar xf pgplot-rs-v${TAG}-linux-x86_64-gnu.tar.gz
           export PGPLOT_DIR=pgplot-rs-v${TAG}-linux-x86_64-gnu
-          gcc -I $PGPLOT_DIR/include demo.c -L $PGPLOT_DIR/lib -lpgpl_ffi -o demo
-          LD_LIBRARY_PATH=$PGPLOT_DIR/lib ./demo /png
-          \`\`\`
+          gcc -I \$PGPLOT_DIR/include demo.c -L \$PGPLOT_DIR/lib -lpgpl_ffi -o demo
+          LD_LIBRARY_PATH=\$PGPLOT_DIR/lib ./demo /png
+          ```
 
           ### Highlights
 
@@ -131,14 +158,8 @@ jobs:
           - 9 device drivers: PNG, PPM, PS, PSP, CPS, CPSP, SVG, XWIN, RMT
           - Analytic area-sampling anti-aliasing (no Wu approximation)
           - /PS monochrome print mode, /CPS full-color
-          - Remote plotting protocol (TCP/Unix socket)
+          - Remote plotting protocol (TCP / Unix socket)
           - MIT licensed
-
-          ### Verification
-
-          \`\`\`bash
-          sha256sum pgplot-rs-*.tar.gz
-          \`\`\`
           BODY
         shell: bash
 
