@@ -972,7 +972,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "pgpl"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "pgpl-core",
  "pgpl-drivers",
@@ -982,11 +982,11 @@ dependencies = [
 
 [[package]]
 name = "pgpl-core"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "pgpl-drivers"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "pgpl-core",
  "pgpl-kern",
@@ -997,7 +997,7 @@ dependencies = [
 
 [[package]]
 name = "pgpl-ffi"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "pgpl-core",
  "pgpl-drivers",
@@ -1007,21 +1007,21 @@ dependencies = [
 
 [[package]]
 name = "pgpl-fortran"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "pgpl-ffi",
 ]
 
 [[package]]
 name = "pgpl-kern"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "pgpl-core",
 ]
 
 [[package]]
 name = "pgpl-remote"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "pgpl-core",
  "pgpl-drivers",

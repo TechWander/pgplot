@@ -1,0 +1,146 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            cc: gcc
+            apt_deps: ""
+          - target: x86_64-unknown-linux-musl
+            cc: musl-gcc
+            apt_deps: musl-tools
+          - target: aarch64-unknown-linux-gnu
+            cc: aarch64-linux-gnu-gcc
+            apt_deps: gcc-aarch64-linux-gnu
+          - target: aarch64-unknown-linux-musl
+            cc: aarch64-linux-musl-gcc
+            apt_deps: ""
+            musl_cross: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          if [ -n "${{ matrix.apt_deps }}" ]; then
+            sudo apt-get update && sudo apt-get install -y ${{ matrix.apt_deps }}
+          fi
+          if [ "${{ matrix.musl_cross }}" = "true" ]; then
+            # Install musl cross-compiler for aarch64
+            wget -q https://musl.cc/aarch64-linux-musl-cross.tgz
+            sudo tar xf aarch64-linux-musl-cross.tgz -C /opt
+            echo "/opt/aarch64-linux-musl-cross/bin" >> $GITHUB_PATH
+          fi
+
+      - name: Install Rust target
+        run: rustup target add ${{ matrix.target }}
+
+      - name: Configure linker
+        run: |
+          mkdir -p .cargo
+          cat >> .cargo/config.toml <<EOF
+          [target.${{ matrix.target }}]
+          linker = "${{ matrix.cc }}"
+          EOF
+
+      - name: Build release
+        run: |
+          export CC_${{ matrix.target }}=${{ matrix.cc }}
+          cargo build --release --target ${{ matrix.target }} -p pgpl-ffi
+          cargo build --release --target ${{ matrix.target }} -p pgpl-fortran
+
+      - name: Package
+        run: |
+          ARCH=$(echo "${{ matrix.target }}" | cut -d- -f1)
+          LIBC=$(echo "${{ matrix.target }}" | grep -o "musl\|gnu")
+          PKG="pgplot-rs-${GITHUB_REF_NAME}-linux-${ARCH}-${LIBC}"
+          mkdir -p "$PKG/lib" "$PKG/include"
+
+          # Shared libraries
+          cp "target/${{ matrix.target }}/release/libpgpl_ffi.so" "$PKG/lib/"
+          cp "target/${{ matrix.target }}/release/libpgpl_fortran.so" "$PKG/lib/"
+
+          # Static libraries
+          cp "target/${{ matrix.target }}/release/libpgpl_ffi.a" "$PKG/lib/" 2>/dev/null || true
+          cp "target/${{ matrix.target }}/release/libpgpl_fortran.a" "$PKG/lib/" 2>/dev/null || true
+
+          # Header
+          cp crates/pgpl-ffi/include/cpgplot.h "$PKG/include/"
+
+          tar czf "${PKG}.tar.gz" "$PKG"
+          echo "ARTIFACT=${PKG}.tar.gz" >> $GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: ${{ env.ARTIFACT }}
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "pgplot-rs-*"
+          merge-multiple: true
+
+      - name: Generate release body
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          cat > release_body.md <<EOF
+          ## pgplot-rs v${TAG}
+
+          Pure-Rust reimplementation of the classic PGPLOT 5.2 graphics library -- zero external C/Fortran dependencies.
+
+          ### Binaries included
+
+          | Archive | Platform |
+          |---------|----------|
+          | \`pgplot-rs-v${TAG}-linux-x86_64-gnu.tar.gz\` | x86_64 glibc |
+          | \`pgplot-rs-v${TAG}-linux-x86_64-musl.tar.gz\` | x86_64 musl |
+          | \`pgplot-rs-v${TAG}-linux-aarch64-gnu.tar.gz\` | ARM64 glibc |
+          | \`pgplot-rs-v${TAG}-linux-aarch64-musl.tar.gz\` | ARM64 musl |
+
+          Each archive contains:
+          - \`lib/libpgpl_ffi.so\` / \`.a\` -- C ABI shared/static library
+          - \`lib/libpgpl_fortran.so\` / \`.a\` -- Fortran binding library
+          - \`include/cpgplot.h\` -- C header (drop-in replacement for cpgplot.h)
+
+          ### Quick start (C linking)
+
+          \`\`\`bash
+          tar xf pgplot-rs-v${TAG}-linux-x86_64-gnu.tar.gz
+          gcc -I pgplot-rs-v${TAG}-linux-x86_64-gnu/include myplot.c \\
+              -L pgplot-rs-v${TAG}-linux-x86_64-gnu/lib -lpgpl_ffi -o myplot
+          LD_LIBRARY_PATH=pgplot-rs-v${TAG}-linux-x86_64-gnu/lib ./myplot
+          \`\`\`
+
+          ### Highlights
+
+          - Full PGPLOT 5.2 public API coverage (110/110 routines via C/Fortran FFI)
+          - Drivers: PNG, PPM, PS/PSP/CPS/CPSP, SVG, XWIN (winit), RMT (remote)
+          - Analytic area-sampling anti-aliasing (no Wu fast-path)
+          - PS driver: correct monochrome print mode for /PS, color for /CPS
+          - Zero runtime dependencies beyond libc
+          EOF
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_body.md
+          files: |
+            pgplot-rs-*.tar.gz
+          draft: false
+          prerelease: false
