@@ -1,0 +1,15 @@
+[package]
+name = "pgpl-kern"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "PGPLOT 语义内核：状态机、坐标变换、坐标轴与用户例程"
+
+[dependencies]
+pgpl-core = { workspace = true }
+
+[features]
+default = []

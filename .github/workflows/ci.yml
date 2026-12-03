@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+# 同一分支的新提交自动取消旧的运行，节省额度
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Format & Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  test:
+    name: Build & Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      # 核心断言：无需任何系统图形库即可构建（证明 X11-free / zero-deps）
+      - name: Build (release, default features)
+        run: cargo build --release --workspace
+
+      - name: Test
+        run: cargo test --workspace
+
+      # 仅 Linux 上跑 FFI 端到端（装 gcc + gfortran）
+      - name: Install C / Fortran toolchain
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc gfortran
+
+      - name: C demo (end-to-end FFI)
+        if: matrix.os == 'ubuntu-latest'
+        run: bash demos/c/build.sh
+
+      - name: Fortran demo (end-to-end ABI)
+        if: matrix.os == 'ubuntu-latest'
+        run: bash demos/fortran/build.sh
+
+  msrv:
+    name: Minimum Supported Rust (1.75)
+    runs-on: ubuntu-latest
+    # 非阻塞:仅作 MSRV 回归提示。默认构建零第三方依赖,
+    # 若代码引入高于 1.75 的 std 特性,此 job 会给出提醒而不卡主流程。
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.75
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --workspace

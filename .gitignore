@@ -1,0 +1,26 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+# 注:本仓库含可执行产物(viewer/examples),按 Rust 指南保留 Cargo.lock 以确保可复现构建
+
+# 编译出的 demo 可执行文件
+demos/c/demo
+demos/fortran/demo
+demos/fortran/*.mod
+*.o
+*.obj
+
+# 临时图像产物（README 展示图固定在 assets/，不受影响）
+/tmp/
+*.tmp
+
+# Pages 构建时由 CI 拷入的展示资源副本
+/docs/assets/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+
+# 原版参考源码已解压在 third_party/pgplot/；压缩包无需入库
+third_party/*.tar.gz

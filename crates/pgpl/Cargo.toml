@@ -1,0 +1,23 @@
+[package]
+name = "pgpl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "pgplot-rs 原生 Rust 门面：open/plot 便捷接口，串联内核状态机与设备驱动"
+
+# 本 crate 是面向 Rust 用户的单一入口：重导出核心/内核/驱动/远程各层，
+# 并提供 open()/plot() 两个便捷函数（见 src/lib.rs）。
+[dependencies]
+pgpl-core = { workspace = true }
+pgpl-kern = { workspace = true }
+pgpl-drivers = { workspace = true }
+pgpl-remote = { workspace = true }
+
+[features]
+default = []
+# 透传本地窗口显示驱动（winit + softbuffer，纯 CPU blit，无 X11 扩展）。
+window = ["pgpl-drivers/window"]
+# 透传远程展示端可执行文件依赖。
+viewer = ["pgpl-remote/viewer", "window"]

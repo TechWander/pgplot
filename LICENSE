@@ -1,0 +1,45 @@
+MIT License
+
+Copyright (c) 2026 pgplot-rs contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Attribution / NOTICE
+
+This project is a clean-room, from-scratch reimplementation of the PGPLOT 5.2
+public API in Rust. It references original PGPLOT — Copyright (c) California
+Institute of Technology, Technology Development Division (T. J. Pearson) —
+only for API semantics and documented behavior; no original PGPLOT Fortran or
+C source code is copied into the Rust crates under `crates/`, `demos/`,
+`docs/`, `tools/`, or `assets/`.
+
+The MIT license above applies to that Rust implementation. It does **not**
+apply to the reference sources under `third_party/pgplot/`, which remain
+copyrighted by the California Institute of Technology and are distributed
+under the original PGPLOT license terms preserved verbatim at
+`third_party/pgplot/copyright.notice`. See the repository `NOTICE` file for a
+dual-licensing summary.
+
+Hershey vector font outlines are public domain, from Allen V. Hershey and the
+U.S. Naval Weapons Laboratory.
+
+The original PGPLOT distribution remains available under its own terms at
+ftp://ftp.astro.caltech.edu/pub/pgplot/.

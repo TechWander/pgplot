@@ -1,0 +1,15 @@
+[package]
+name = "pgpl-fortran"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "pgplot-rs Fortran 绑定: 传统 F77 ABI (pgX_ 符号, 全引用传参 + 隐藏串长)"
+
+[lib]
+# 与 pgpl-ffi 相同的产物形态: 供 gfortran 直接 -lpgpl_fortran 链接
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+pgpl-ffi = { workspace = true }

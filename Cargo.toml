@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+# 新建 crates/<name> 后自动成为成员
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+authors = ["pgplot-rs contributors"]
+repository = "https://github.com/TechWander/pgplot"
+description = "A Rust re-implementation of the PGPLOT graphics library"
+
+[workspace.dependencies]
+pgpl-core = { path = "crates/pgpl-core" }
+pgpl-kern = { path = "crates/pgpl-kern" }
+pgpl-drivers = { path = "crates/pgpl-drivers" }
+pgpl-remote = { path = "crates/pgpl-remote" }
+pgpl-ffi = { path = "crates/pgpl-ffi" }
+pgpl = { path = "crates/pgpl" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+# 注意: 不使用 panic="abort"，FFI 层依赖 catch_unwind 阻止 panic 穿越 C 边界
+
+[profile.bench]
+opt-level = 3
+debug = true

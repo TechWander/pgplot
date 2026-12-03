@@ -1,0 +1,24 @@
+[package]
+name = "pgpl-remote"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "pgplot-rs 远程绘图: 图元流协议 ( TCP/Unix socket ) + 本地展示端"
+
+[dependencies]
+pgpl-core = { workspace = true }
+pgpl-kern = { workspace = true }
+pgpl-drivers = { workspace = true }
+
+[features]
+default = []
+# 本地展示端可执行文件 ( pgplot-viewer )。展示复用 pgpl-drivers 的窗口 UI
+# ( winit + softbuffer 纯 CPU blit )，不依赖 X11 扩展。
+viewer = ["pgpl-drivers/window"]
+
+[[bin]]
+name = "pgplot-viewer"
+path = "src/bin/pgplot-viewer.rs"
+required-features = ["viewer"]

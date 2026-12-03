@@ -1,0 +1,43 @@
+NOTICE
+======
+
+pgplot-rs — dual licensing summary
+----------------------------------
+
+1) OUR Rust implementation — **MIT License** (see `LICENSE` at repo root)
+
+   Applies to: `crates/`, `demos/`, `docs/`, `tools/`, `assets/`, and top-level
+   configuration files (`.github/`, `Cargo.toml`, `README.md`, etc.).
+
+   The Rust source in these paths is a clean-room, from-scratch reimplementation
+   of the PGPLOT 5.2 public API. No original PGPLOT Fortran or C source code is
+   copied into them. You may use, modify, and redistribute these under MIT.
+
+
+2) Reference sources under `third_party/pgplot/` — **Original PGPLOT terms**
+
+   These files are the unmodified PGPLOT 5.2 distribution, copyright
+   (c) 1983–2001 California Institute of Technology, Technology Development
+   Division (T. J. Pearson). They are kept **for API/behavior reference only**
+   and are **NOT part of the build**.
+
+   The original license text is preserved verbatim at:
+
+       third_party/pgplot/copyright.notice
+
+   In summary: PGPLOT is available without fee for education, academic research
+   and non-commercial purposes. Ownership remains with Caltech. Redistribution
+   is permitted provided this notice and the copyright notice appear on all
+   copies and no charge is made. Commercial integration requires contacting the
+   author (see copyright.notice for details).
+
+   Users of this repository should treat `third_party/pgplot/` accordingly —
+   the MIT license at repo root does NOT apply to those files.
+
+
+3) Hershey vector fonts
+
+   Vector font outlines embedded in `crates/pgpl-core` (converted at build-time
+   or vendored from public-domain sources) derive from Allen V. Hershey and the
+   U.S. Naval Weapons Laboratory. These are public domain and carry no
+   restrictions.

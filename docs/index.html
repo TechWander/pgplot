@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>pgplot-rs — 无 X11、跨平台的 PGPLOT Rust 重写</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#171e2e; --ink:#e8ecf5; --muted:#9aa7bd;
+    --accent:#4ad6a0; --accent2:#5aa9ff; --line:#26304a; --code:#0b101a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(180deg,#0c111c,#0f1420);color:var(--ink);line-height:1.6}
+  a{color:var(--accent2);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 22px}
+  header{padding:64px 0 34px;text-align:center}
+  h1{font-size:46px;margin:0 0 6px;letter-spacing:.5px}
+  .tag{color:var(--muted);font-size:19px;margin:0 auto;max-width:760px}
+  .badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:20px 0}
+  .badges span{background:var(--panel);border:1px solid var(--line);color:var(--muted);
+    padding:4px 12px;border-radius:999px;font-size:13px}
+  .cta{margin-top:22px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .btn{padding:11px 20px;border-radius:10px;font-weight:600}
+  .btn.p{background:var(--accent);color:#08130d} .btn.s{border:1px solid var(--line);color:var(--ink)}
+  .hero{margin:34px auto;text-align:center}
+  .hero img{max-width:100%;border-radius:12px;border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+  section{margin:46px 0}
+  h2{font-size:26px;border-left:4px solid var(--accent);padding-left:12px;margin-bottom:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .card h3{margin:0 0 6px;font-size:18px}
+  .card p{margin:0;color:var(--muted);font-size:14.5px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px} @media(max-width:760px){.cols{grid-template-columns:1fr}}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-size:13.5px}
+  code{font-family:"SF Mono",Menlo,Consolas,monospace}
+  table{width:100%;border-collapse:collapse;font-size:14.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600}
+  .chk{color:var(--accent)} .cross{color:#ff6b6b}
+  footer{margin:60px 0 40px;text-align:center;color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:26px}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>pgplot-rs</h1>
+  <p class="tag">用 Rust 从零重写、与 PGPLOT 5.2 API 兼容、<b>无 X11</b> 的跨平台科学绘图库。
+    C / C++ / Fortran / Rust 四套接口,轻量 SSH 远程绘图。</p>
+  <div class="badges">
+    <span>MIT</span><span>Rust 1.75+</span><span>Linux · macOS · Windows</span>
+    <span>X11-free</span><span>zero deps</span><span>272 tests</span>
+  </div>
+  <div class="cta">
+    <a class="btn p" href="https://github.com/TechWander/pgplot">⭐ GitHub</a>
+    <a class="btn s" href="https://github.com/TechWander/pgplot/blob/main/docs/USAGE.md">使用指南</a>
+    <a class="btn s" href="https://github.com/TechWander/pgplot/blob/main/docs/ARCHITECTURE.md">架构</a>
+    <a class="btn s" href="https://github.com/TechWander/pgplot/blob/main/docs/REMOTE.md">远程绘图</a>
+  </div>
+  <div class="hero"><img src="assets/hero.png" alt="pgplot-rs 四面板 demo" /></div>
+</header>
+
+<div class="wrap">
+
+<section>
+  <h2>为什么选它</h2>
+  <div class="grid">
+    <div class="card"><h3>🖥️ 真跨平台</h3><p>纯 Rust CPU 光栅化,macOS / Windows / 容器 / headless 一致出图,彻底告别 X11。</p></div>
+    <div class="card"><h3>📦 零外部依赖</h3><p>核心库不链 libpng / zlib / FreeType / X11。一条 <code>cargo build</code> 搞定。</p></div>
+    <div class="card"><h3>🔌 API 兼容</h3><p><code>pgopen</code> / <code>pgenv</code> / <code>pgline</code>… 110/110 公开例程,老代码改个链接行即可。</p></div>
+    <div class="card"><h3>📡 SSH 远程绘图</h3><p>自定义 <code>/RMT</code> 图元流协议,只传图元不传位图,断连优雅退出。</p></div>
+    <div class="card"><h3>⚡ 更快吞吐</h3><p>批量化 + LTO:折线 ~1.4–1.9M 点/秒,图像 ~40M 像素/秒。</p></div>
+    <div class="card"><h3>🛡️ 内存安全</h3><p>Rust 所有权 + FFI 边界 <code>catch_unwind</code>,panic 不穿 C 边界。</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>多后端输出</h2>
+  <p>同一份绘图代码,只换设备串后缀即可落地不同介质。</p>
+  <div class="hero"><img src="assets/formats.png" alt="PNG 与 PostScript 输出对比" /></div>
+  <p style="color:var(--muted)">原生 SVG(纯矢量,浏览器直接缩放不失真):</p>
+  <div class="hero"><img src="assets/format.svg" alt="pgplot-rs SVG 输出" /></div>
+</section>
+
+<section>
+  <h2>快速上手</h2>
+  <div class="cols">
+    <div>
+      <h3 style="margin:0 0 8px">Rust</h3>
+<pre><code>pgpl::plot("/tmp/curve.png/PNG", |pg| {
+    pg.env(0.0, 6.283, -1.0, 1.0, 0, 0);
+    pg.sci(2);
+    pg.plot(&xs, &ys, 'A', false);
+}).unwrap();</code></pre>
+    </div>
+    <div>
+      <h3 style="margin:0 0 8px">C</h3>
+<pre><code>#include "cpgplot.h"
+int id = cpgopen("/tmp/p.png/PNG");
+cpgenv(0.0f, 6.28f, -1.0f, 1.0f, 0, 0);
+cpgsci(2); cpgline(n, x, y); cpgclos();</code></pre>
+    </div>
+  </div>
+  <h3 style="margin:18px 0 8px">从原版 PGPLOT 迁移</h3>
+<pre><code># 改前
+gcc prog.c -I$PGPLOT_DIR -L$PGPLOT_DIR -lcpgplot -lpgplot -lX11 -lm
+# 改后（代码不变，只改这行）
+gcc prog.c -I&lt;repo&gt;/crates/pgpl-ffi/include -L&lt;repo&gt;/target/release -lpgpl_ffi -lm</code></pre>
+</section>
+
+<section>
+  <h2>文档</h2>
+  <table>
+    <tr><th>文档</th><th>内容</th></tr>
+    <tr><td><a href="https://github.com/TechWander/pgplot/blob/main/docs/ARCHITECTURE.md">架构</a></td><td>分层设计、各 crate 职责、Driver trait、设计取舍</td></tr>
+    <tr><td><a href="https://github.com/TechWander/pgplot/blob/main/docs/USAGE.md">使用指南</a></td><td>三语言用法、设备串、多面板、测试矩阵</td></tr>
+    <tr><td><a href="https://github.com/TechWander/pgplot/blob/main/docs/REMOTE.md">远程绘图</a></td><td>RMT 协议帧格式、SSH 工作流、viewer 用法</td></tr>
+    <tr><td><a href="https://github.com/TechWander/pgplot/blob/main/docs/PERFORMANCE.md">性能</a></td><td>基准方法学、实测数据、与原版对照</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>功能完整度</h2>
+  <table>
+    <tr><th>项</th><th>状态</th></tr>
+    <tr><td>公开 API 例程</td><td><span class="chk">✔</span> 110 / 110,无空壳</td></tr>
+    <tr><td>核心绘图(线/点/文本/等值线/图像/坐标变换/颜色)</td><td><span class="chk">✔</span> 完整</td></tr>
+    <tr><td>后端 PNG / PPM / PS / SVG / 窗口 / 远程</td><td><span class="chk">✔</span> 9 种</td></tr>
+    <tr><td>C / C++ / Fortran / Rust 接口</td><td><span class="chk">✔</span></td></tr>
+    <tr><td>原版冷门驱动(打印机/绘图仪/CGM/GIF/HPGL/X11 家族)</td><td><span class="cross">✖</span> 未移植(设计取舍)</td></tr>
+    <tr><td>逐像素等同原版</td><td><span class="cross">✖</span> 语义等价,非位对位</td></tr>
+  </table>
+</section>
+
+<footer class="wrap">
+  pgplot-rs · <b>MIT License</b> (Rust 实现) · <code>third_party/pgplot/</code> 仍受原版 PGPLOT (Caltech) 许可约束,详见仓库 <a href="https://github.com/TechWander/pgplot/blob/main/NOTICE">NOTICE</a>。<br/>
+  如果它帮你摆脱了 X11,欢迎到 <a href="https://github.com/TechWander/pgplot">GitHub</a> 点个 ⭐。
+</footer>
+
+</div>
+</body>
+</html>

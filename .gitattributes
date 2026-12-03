@@ -1,0 +1,28 @@
+# .gitattributes
+
+# 第三方参考源码不计入 GitHub 语言统计（否则仓库会被识别为 Fortran）
+third_party/**  linguist-vendored
+**/vendor/**    linguist-vendored
+
+# 主语言识别
+crates/**.rs    linguist-language=Rust
+
+# 二进制/图片：不参与 diff & 行尾转换
+assets/*.png    binary
+assets/*.gif    binary
+assets/*.ps     -text
+*.ps            -text
+*.mod           binary
+*.so            binary
+*.rlib          binary
+
+# 文本统一 LF
+*               text=auto
+*.sh            text eol=lf
+*.rs            text eol=lf
+*.f90           text eol=lf
+*.c             text eol=lf
+*.h             text eol=lf
+*.md            text eol=lf
+*.toml          text eol=lf
+*.yml           text eol=lf

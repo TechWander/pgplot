@@ -1,0 +1,37 @@
+name: Pages
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # index.html 以 docs/ 为站点根，图片相对路径是 assets/…，故把展示图拷进 docs/assets
+      - name: Stage assets for the site
+        run: |
+          mkdir -p docs/assets
+          cp assets/hero.png assets/formats.png assets/format.svg assets/format.png assets/animation.gif docs/assets/
+
+      - uses: actions/configure-pages@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deployment
+        uses: actions/deploy-pages@v4

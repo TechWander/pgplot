@@ -1,0 +1,12 @@
+[package]
+name = "pgpl-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "pgplot-rs 核心渲染引擎: 几何/颜色/Hershey 字体/光栅化/PNG 编码 (纯 std, 零依赖)"
+
+[dependencies]
+
+[features]
+default = []

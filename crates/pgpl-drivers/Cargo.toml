@@ -1,0 +1,21 @@
+[package]
+name = "pgpl-drivers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "pgplot-rs 设备驱动: PNG/PPM 光栅、PostScript/SVG 矢量、本地窗口 ( 可选 )"
+
+[dependencies]
+pgpl-core = { workspace = true }
+pgpl-kern = { workspace = true }
+winit = { version = "0.30", optional = true }
+softbuffer = { version = "0.4", optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+
+[features]
+default = []
+# 本地窗口显示驱动。渲染仍是纯 CPU 光栅 ( softbuffer 只做像素 blit ),
+# 不依赖 GLX/XRender 等 X11 扩展; 依赖项较重且需要显示环境, 默认关闭。
+window = ["dep:winit", "dep:softbuffer", "dep:raw-window-handle"]
