@@ -22,7 +22,6 @@ jobs:
           - x86_64-unknown-linux-gnu
           - x86_64-unknown-linux-musl
           - aarch64-unknown-linux-gnu
-          - aarch64-unknown-linux-musl
 
     steps:
       - uses: actions/checkout@v4
@@ -35,13 +34,6 @@ jobs:
               ;;
             aarch64-unknown-linux-gnu)
               sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
-              ;;
-            aarch64-unknown-linux-musl)
-              sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
-              # Install musl static libc for aarch64 from bootlin
-              curl -sL https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64-musl/tarballs/aarch64-musl--gcc-13.3.0--glibc--bleeding-edge-2024.05-1.tar.bz2 \
-                | sudo tar xj -C /opt --strip-components=1
-              echo "/opt/bin" >> "$GITHUB_PATH"
               ;;
           esac
 
@@ -60,9 +52,6 @@ jobs:
               ;;
             aarch64-unknown-linux-gnu)
               LINKER=aarch64-linux-gnu-gcc
-              ;;
-            aarch64-unknown-linux-musl)
-              LINKER=aarch64-linux-musl-gcc
               ;;
           esac
           printf '[target.%s]\nlinker = "%s"\n' "${{ matrix.target }}" "$LINKER" >> .cargo/config.toml
