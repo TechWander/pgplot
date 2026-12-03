@@ -40,9 +40,6 @@ thread_local! {
     static TAKE_BUF: std::cell::RefCell<Vec<f32>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// 半边宽度大于该值时使用轮廓+圆角，否则走 Wu 快速路径。
-const HAIRLINE: f32 = 1.2;
-
 #[derive(Clone, Copy)]
 struct Edge {
     /// 顶端 y
@@ -313,7 +310,8 @@ pub fn fill_rect(fr: &mut Frame, x: f32, y: f32, w: f32, h: f32, color: Rgb) {
     fill_shapes(fr, &[pts], color);
 }
 
-/// Xiaolin Wu 抗锯齿直线（细线快速路径）。
+/// Xiaolin Wu 抗锯齿直线（保留作为工具函数，当前未被 stroke 调用）。
+#[allow(dead_code)]
 fn line_wu(fr: &mut Frame, p0: Pt, p1: Pt, color: Rgb, intensity: f32) {
     let steep = (p1.y - p0.y).abs() > (p1.x - p0.x).abs();
     let (mut x0, mut y0, mut x1, mut y1) = (p0.x, p0.y, p1.x, p1.y);
@@ -376,21 +374,20 @@ fn line_wu(fr: &mut Frame, p0: Pt, p1: Pt, color: Rgb, intensity: f32) {
 }
 
 /// 描边一条折线。`width` 为像素宽度。
+///
+/// 统一使用精确面积采样（与填充同一路径）：每段展开为四边形 + 端点圆盘，
+/// 交给 `fill_shapes` 做逐像素覆盖率计算。相比旧版 Xiaolin Wu 快速路径，
+/// 对角线、曲线和文本笔画可获得真正的亚像素精度。
 pub fn stroke(fr: &mut Frame, pts: &[Pt], width: f32, color: Rgb, dash: Option<&Dash>) {
     if pts.is_empty() || width <= 0.0 {
         return;
     }
     if pts.len() == 1 {
-        // 单点：画一个方形点
+        // 单点：画一个圆盘
         let p = pts[0];
-        fill_rect(
-            fr,
-            p.x - width * 0.5,
-            p.y - width * 0.5,
-            width,
-            width,
-            color,
-        );
+        let hw = width * 0.5;
+        let d = disc(p, hw, 12);
+        fill_shapes(fr, &[d], color);
         return;
     }
     let segments: Vec<Polyline> = if let Some(d) = dash {
@@ -403,21 +400,12 @@ pub fn stroke(fr: &mut Frame, pts: &[Pt], width: f32, color: Rgb, dash: Option<&
         vec![pts.to_vec()]
     };
     let hw = width * 0.5;
-    if width <= HAIRLINE {
-        let inten = clamp(width / HAIRLINE, 0.25, 1.0);
-        for seg in &segments {
-            for w in seg.windows(2) {
-                line_wu(fr, w[0], w[1], color, inten);
-            }
-        }
-        return;
-    }
     let mut shapes: Vec<Polyline> = Vec::new();
     for seg in &segments {
         if seg.len() < 2 {
             continue;
         }
-        // 每段一个四边形 + 端点/拐角圆帽
+        // 每段一个四边形
         for w in seg.windows(2) {
             let (a, b) = (w[0], w[1]);
             let d = b - a;
@@ -428,24 +416,21 @@ pub fn stroke(fr: &mut Frame, pts: &[Pt], width: f32, color: Rgb, dash: Option<&
             let n = Pt::new(-d.y / l * hw, d.x / l * hw);
             shapes.push(vec![a + n, b + n, b - n, a - n]);
         }
-        // 圆帽/圆角：在每段端点补一个圆盘，保证连续折线视觉平滑
-        let disc_needed = width > 2.0;
-        if disc_needed {
-            for (i, p) in seg.iter().enumerate() {
-                let is_end = i == 0 || i == seg.len() - 1;
-                if !is_end {
-                    // 内部点：只有拐角较大时才需要圆盘
-                    let d1 = *p - seg[i - 1];
-                    let d2 = seg[i + 1] - *p;
-                    let l1 = d1.len().max(1e-6);
-                    let l2 = d2.len().max(1e-6);
-                    let cos = clamp(d1.dot(d2) / (l1 * l2), -1.0, 1.0);
-                    if cos > 0.9 {
-                        continue;
-                    }
+        // 圆帽：端点始终添加；内部拐角仅在夹角较大时添加
+        let nseg = ((hw * 8.0).ceil() as usize).clamp(6, 20);
+        for (i, p) in seg.iter().enumerate() {
+            let is_end = i == 0 || i == seg.len() - 1;
+            if !is_end {
+                let d1 = *p - seg[i - 1];
+                let d2 = seg[i + 1] - *p;
+                let l1 = d1.len().max(1e-6);
+                let l2 = d2.len().max(1e-6);
+                let cos = clamp(d1.dot(d2) / (l1 * l2), -1.0, 1.0);
+                if cos > 0.98 {
+                    continue; // 几乎共线，无需补角
                 }
-                shapes.push(disc(*p, hw, 12));
             }
+            shapes.push(disc(*p, hw, nseg));
         }
     }
     if !shapes.is_empty() {
