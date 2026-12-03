@@ -22,6 +22,7 @@ jobs:
           - x86_64-unknown-linux-gnu
           - x86_64-unknown-linux-musl
           - aarch64-unknown-linux-gnu
+          - aarch64-unknown-linux-musl
 
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +33,7 @@ jobs:
             x86_64-unknown-linux-musl)
               sudo apt-get update && sudo apt-get install -y musl-tools
               ;;
-            aarch64-unknown-linux-gnu)
+            aarch64-unknown-linux-gnu|aarch64-unknown-linux-musl)
               sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
               ;;
           esac
@@ -50,7 +51,7 @@ jobs:
             x86_64-unknown-linux-musl)
               LINKER=musl-gcc
               ;;
-            aarch64-unknown-linux-gnu)
+            aarch64-unknown-linux-gnu|aarch64-unknown-linux-musl)
               LINKER=aarch64-linux-gnu-gcc
               ;;
           esac

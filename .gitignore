@@ -24,3 +24,4 @@ demos/fortran/*.mod
 
 # 原版参考源码已解压在 third_party/pgplot/；压缩包无需入库
 third_party/*.tar.gz
+.cargo/config.toml
